@@ -4,7 +4,7 @@ go 1.27.0
 
 require (
 	github.com/BurntSushi/toml v1.2.1
-	github.com/HeavyHorst/easykv v1.2.12
+	github.com/HeavyHorst/easykv v1.2.13
 	github.com/HeavyHorst/memkv v1.0.2
 	github.com/armon/go-metrics v0.4.1
 	github.com/dop251/goja v0.0.0-20250305215736-311323fba474
@@ -18,6 +18,8 @@ require (
 	github.com/pkg/errors v0.9.1
 	github.com/prometheus/client_golang v1.14.0
 	github.com/yuin/goldmark v1.8.2
+	go.etcd.io/etcd/api/v3 v3.5.33
+	google.golang.org/grpc v1.83.2
 	gopkg.in/check.v1 v1.0.0-20190902080502-41f04d3bba15
 	gopkg.in/yaml.v3 v3.0.1
 	sigs.k8s.io/yaml v1.2.0
@@ -74,7 +76,6 @@ require (
 	github.com/rogpeppe/go-internal v1.6.1 // indirect
 	github.com/ryanuber/go-glob v1.0.0 // indirect
 	github.com/tevino/go-zookeeper v0.0.0-20170512024026-c218ec636bef // indirect
-	go.etcd.io/etcd/api/v3 v3.5.33 // indirect
 	go.etcd.io/etcd/client/pkg/v3 v3.5.33 // indirect
 	go.etcd.io/etcd/client/v2 v2.305.33 // indirect
 	go.etcd.io/etcd/client/v3 v3.5.33 // indirect
@@ -88,7 +89,6 @@ require (
 	golang.org/x/time v0.11.0 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20260526163538-3dc84a4a5aaa // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260526163538-3dc84a4a5aaa // indirect
-	google.golang.org/grpc v1.83.2 // indirect
 	google.golang.org/protobuf v1.36.11 // indirect
 	gopkg.in/yaml.v2 v2.4.0 // indirect
 )

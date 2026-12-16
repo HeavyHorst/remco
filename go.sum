@@ -36,8 +36,8 @@ github.com/BurntSushi/toml v1.2.1 h1:9F2/+DoOYIOksmaJFPw1tGFy1eDnIJXg+UHjuD8lTak
 github.com/BurntSushi/toml v1.2.1/go.mod h1:CxXYINrC8qIiEnFrOxCa7Jy5BFHlXnUU2pbicEuybxQ=
 github.com/BurntSushi/xgb v0.0.0-20160522181843-27f122750802/go.mod h1:IVnqGOEym/WlBOVXweHU+Q+/VP0lqqI8lqeDx9IjBqo=
 github.com/DataDog/datadog-go v3.2.0+incompatible/go.mod h1:LButxg5PwREeZtORoXG3tL4fMGNddJ+vMq1mwgfaqoQ=
-github.com/HeavyHorst/easykv v1.2.12 h1:pD671sV0ZQHG/qDNvRDztTTRDBJ25OHQGPUQ33aM4yA=
-github.com/HeavyHorst/easykv v1.2.12/go.mod h1:H/ja/vimw6tRN8NgxsAOxjo1b4F6NZGSCM8cGk3ue9I=
+github.com/HeavyHorst/easykv v1.2.13 h1:srFAlSL7VEndWoWOgHQRprgcyVFUdU7SFPXJzP4s01U=
+github.com/HeavyHorst/easykv v1.2.13/go.mod h1:vvnE5SOoADiB9LrlA3oDOWDto7DUord7D5TEJql6nDY=
 github.com/HeavyHorst/memkv v1.0.2 h1:AHL5jJEbiVwS3Jl1p1dfilVIzzpnGMGhS4f0AQrVrMo=
 github.com/HeavyHorst/memkv v1.0.2/go.mod h1:TNxuvj0XYAtSroG5yjPEOyQtqSBnf6qX06njdmu1bdA=
 github.com/Masterminds/semver v1.5.0 h1:H65muMkzWKEuNDnfl9d70GUjFniHKHRbFPGBuZ3QEww=

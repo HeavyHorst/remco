@@ -59,6 +59,19 @@ See the example configuration to see how global default values can be set for in
 - **username(string, optional):** The username for the basic_auth authentication.
 - **password(string, optional):** The password for the basic_auth authentication.
 - **version(uint, optional):** The etcd api-level to use (2 or 3). Default is 2.
+- **use_serializable_reads(bool, optional):** By default (`false`), reads are linearizable. Set this to `true` to let an etcd member answer locally. This can reduce latency, but Remco may render stale values.
+- **request_timeout(uint, optional):** Read timeout in whole seconds. Omit it or set it to `0` for the default of 3 seconds. With etcd v2 this limits the wait for response headers. With v3 it limits each prefix read. It does not set the watch duration.
+
+For example, if the application can tolerate stale values, enable local reads and allow up to 10 seconds per prefix:
+
+```toml
+[resource.backend.etcd]
+  nodes = ["127.0.0.1:2379"]
+  version = 3
+  keys = ["/myapp"]
+  use_serializable_reads = true
+  request_timeout = 10
+```
 
 ### nats
 

@@ -44,6 +44,12 @@ type EtcdConfig struct {
 	// The password for the basic_auth authentication.
 	Password string
 
+	// Allow local reads that may return stale data.
+	UseSerializableReads bool `toml:"use_serializable_reads"`
+
+	// Read timeout in seconds. Zero uses the easyKV default.
+	RequestTimeout uint32 `toml:"request_timeout"`
+
 	// The etcd api-level to use (2 or 3).
 	//
 	// The default is 2.
@@ -101,6 +107,8 @@ func (c *EtcdConfig) Connect() (template.Backend, error) {
 			ClientKey:    c.ClientKey,
 			ClientCaKeys: c.ClientCaKeys,
 		}),
+		etcd.WithSerializableReads(c.UseSerializableReads),
+		etcd.WithRequestTimeout(int(c.RequestTimeout)),
 		etcd.WithVersion(c.Version))
 
 	if err != nil {
