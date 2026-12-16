@@ -15,7 +15,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/HeavyHorst/easykv/mock"
+	"github.com/HeavyHorst/remco/pkg/backends/mock"
 
 	. "gopkg.in/check.v1"
 )
@@ -96,7 +96,7 @@ func (s *ResourceSuite) TestClose(t *C) {
 }
 
 func (s *ResourceSuite) TestSetVars(t *C) {
-	err := s.resource.setVars(s.resource.backends[0])
+	err := s.resource.setVars(context.Background(), s.resource.backends[0])
 	t.Check(err, IsNil)
 	// the backend trie and the global tree should hold the same values
 	t.Check(s.resource.store.GetAllKVs(), DeepEquals, s.resource.backends[0].store.GetAllKVs())
@@ -108,7 +108,7 @@ func (s *ResourceSuite) TestCreateStageFileAndSync(t *C) {
 }
 
 func (s *ResourceSuite) TestProcess(t *C) {
-	_, err := s.resource.process(s.resource.backends, true)
+	_, err := s.resource.process(context.Background(), s.resource.backends, true)
 	t.Check(err, IsNil)
 
 	data, err := ioutil.ReadFile("/tmp/remco-basic-test.conf")

@@ -1,5 +1,9 @@
 # Template functions
 
+### etcdRevision
+
+`{{ etcdRevision }}` returns the etcd v3 revision of the last successful read for this resource. Remco reads all configured prefixes at the same revision, even if another write occurs between requests. This is a cluster revision, not the version of an individual key. Rendering the template does not issue another request.
+
 ### exists
 
 Checks if the key exists. Returns `false` if the key is not found.

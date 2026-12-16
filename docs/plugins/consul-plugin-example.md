@@ -13,7 +13,7 @@ import (
 	"path"
 	"strconv"
 
-	easykv "github.com/HeavyHorst/easykv"
+	store "github.com/HeavyHorst/remco/pkg/backends/store"
 	"github.com/HeavyHorst/remco/pkg/backends/plugin"
 	consul "github.com/hashicorp/consul/api"
 	"github.com/natefinch/pie"
@@ -82,7 +82,7 @@ func (c *ConsulRPCServer) Close(args interface{}, resp *interface{}) error {
 }
 
 func (c *ConsulRPCServer) WatchPrefix(args plugin.WatchConfig, resp *uint64) error {
-	return easykv.ErrWatchNotSupported
+	return store.ErrWatchNotSupported
 }
 ```
 

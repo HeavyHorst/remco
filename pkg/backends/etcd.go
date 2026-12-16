@@ -9,8 +9,11 @@
 package backends
 
 import (
-	"github.com/HeavyHorst/easykv/etcd"
+	"errors"
+	"time"
+
 	berr "github.com/HeavyHorst/remco/pkg/backends/error"
+	"github.com/HeavyHorst/remco/pkg/backends/etcdv2"
 	"github.com/HeavyHorst/remco/pkg/log"
 	"github.com/HeavyHorst/remco/pkg/template"
 )
@@ -47,7 +50,7 @@ type EtcdConfig struct {
 	// Allow local reads that may return stale data.
 	UseSerializableReads bool `toml:"use_serializable_reads"`
 
-	// Read timeout in seconds. Zero uses the easyKV default.
+	// Read timeout in seconds. Zero defaults to three seconds.
 	RequestTimeout uint32 `toml:"request_timeout"`
 
 	// The etcd api-level to use (2 or 3).
@@ -97,19 +100,20 @@ func (c *EtcdConfig) Connect() (template.Backend, error) {
 		"nodes", c.Nodes,
 	).Info("set backend nodes")
 
-	client, err := etcd.New(c.Nodes,
-		etcd.WithBasicAuth(etcd.BasicAuthOptions{
-			Username: c.Username,
-			Password: c.Password,
-		}),
-		etcd.WithTLSOptions(etcd.TLSOptions{
-			ClientCert:   c.ClientCert,
-			ClientKey:    c.ClientKey,
-			ClientCaKeys: c.ClientCaKeys,
-		}),
-		etcd.WithSerializableReads(c.UseSerializableReads),
-		etcd.WithRequestTimeout(int(c.RequestTimeout)),
-		etcd.WithVersion(c.Version))
+	if c.Version == 3 {
+		client, err := c.connectV3()
+		if err != nil {
+			return c.Backend, err
+		}
+		c.Backend.ReadWatcher = client
+		return c.Backend, nil
+	}
+
+	if c.Version != 2 {
+		return c.Backend, errors.New("unknown etcd api level - must be 2 or 3")
+	}
+	client, err := etcdv2.NewEtcdClient(c.Nodes, c.ClientCert, c.ClientKey, c.ClientCaKeys,
+		c.Username != "" && c.Password != "", c.Username, c.Password, c.UseSerializableReads, c.timeout())
 
 	if err != nil {
 		return c.Backend, err
@@ -117,6 +121,13 @@ func (c *EtcdConfig) Connect() (template.Backend, error) {
 
 	c.Backend.ReadWatcher = client
 	return c.Backend, nil
+}
+
+func (c *EtcdConfig) timeout() time.Duration {
+	if c.RequestTimeout == 0 {
+		return 3 * time.Second
+	}
+	return time.Duration(c.RequestTimeout) * time.Second
 }
 
 // return Backend config to allow modification before connect() for onetime param or similar

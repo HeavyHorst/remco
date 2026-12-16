@@ -139,6 +139,9 @@ func NewResource(backends []Backend, sources []*Renderer, name string, exec Exec
 	for i := range tr.backends {
 		store := memkv.New()
 		tr.backends[i].store = store
+		if source, ok := tr.backends[i].ReadWatcher.(interface{ EtcdRevision() int64 }); ok {
+			tr.funcMap["etcdRevision"] = source.EtcdRevision
+		}
 
 		if tr.backends[i].Interval <= 0 && !tr.backends[i].Onetime && !tr.backends[i].Watch {
 			logger.Warn("interval needs to be > 0: setting interval to 60")
@@ -173,7 +176,7 @@ func (t *Resource) Close() {
 // memkv KV-Pairs.
 // Key collisions are logged.
 // It returns an error if any.
-func (t *Resource) setVars(storeClient Backend) error {
+func (t *Resource) setVars(ctx context.Context, storeClient Backend) error {
 	var err error
 
 	t.logger.With(
@@ -181,7 +184,15 @@ func (t *Resource) setVars(storeClient Backend) error {
 		"key_prefix", storeClient.Prefix,
 	).Debug("retrieving keys")
 
-	result, err := storeClient.GetValues(appendPrefix(storeClient.Prefix, storeClient.Keys))
+	keys := appendPrefix(storeClient.Prefix, storeClient.Keys)
+	var result map[string]string
+	if reader, ok := storeClient.ReadWatcher.(interface {
+		GetValuesContext(context.Context, []string) (map[string]string, error)
+	}); ok {
+		result, err = reader.GetValuesContext(ctx, keys)
+	} else {
+		result, err = storeClient.GetValues(keys)
+	}
 	if err != nil {
 		return errors.Wrap(err, "getValues failed")
 	}
@@ -231,12 +242,12 @@ func (t *Resource) createStageFileAndSync(runCommands bool) (bool, error) {
 // from the store, then we stage a candidate configuration file, and finally sync
 // things up.
 // It returns an error if any.
-func (t *Resource) process(storeClients []Backend, runCommands bool) (bool, error) {
+func (t *Resource) process(ctx context.Context, storeClients []Backend, runCommands bool) (bool, error) {
 	var changed bool
 	var err error
 	for _, storeClient := range storeClients {
 		labels := []metrics.Label{{Name: "name", Value: storeClient.Name}}
-		if err = t.setVars(storeClient); err != nil {
+		if err = t.setVars(ctx, storeClient); err != nil {
 			metrics.IncrCounterWithLabels([]string{"backends", "sync_errors_total"}, 1, labels)
 			return changed, berr.BackendError{
 				Message: errors.Wrap(err, "setVars failed").Error(),
@@ -261,8 +272,7 @@ func (t *Resource) Monitor(ctx context.Context) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	processChan := make(chan Backend)
-	defer close(processChan)
+	processChan := make(chan backendUpdate)
 	errChan := make(chan berr.BackendError, 10)
 
 	// try to process the template resource with all given backends
@@ -276,7 +286,10 @@ retryloop:
 		case <-ctx.Done():
 			return
 		case <-retryChan:
-			if _, err := t.process(t.backends, t.startCmd == ""); err != nil {
+			if _, err := t.process(ctx, t.backends, t.startCmd == ""); err != nil {
+				if ctx.Err() != nil {
+					return
+				}
 				switch err := err.(type) {
 				case berr.BackendError:
 					t.logger.With(
@@ -369,28 +382,60 @@ retryloop:
 		close(done)
 	}()
 
+	var childPending, commandPending bool
+	readRetries := make(map[*memkv.Store]*time.Timer)
+	defer func() {
+		for _, timer := range readRetries {
+			timer.Stop()
+		}
+	}()
 	for {
 		select {
-		case storeClient := <-processChan:
-			changed, err := t.process([]Backend{storeClient}, true)
+		case update := <-processChan:
+			storeClient := update.backend
+			if retry := readRetries[storeClient.store]; retry != nil {
+				retry.Stop()
+				delete(readRetries, storeClient.store)
+			}
+			changed, err := t.process(ctx, []Backend{storeClient}, true)
+			if changed {
+				childPending = true
+				commandPending = t.reloadCmd != ""
+			}
 			if err != nil {
 				switch err.(type) {
 				case berr.BackendError:
 					t.logger.With("backend", storeClient.Name, "error", err).Error("backend error")
+					// A key may reappear before a non-replayable watch is armed.
+					// Retry the failed read without delaying watch registration.
+					if storeClient.Watch && update.processed == nil {
+						readRetries[storeClient.store] = time.AfterFunc(2*time.Second, func() {
+							update.send(ctx, processChan)
+						})
+					}
 				default:
 					t.logger.Error("default handler", "error", err)
 				}
-			} else if changed {
-				if err := t.exec.Reload(); err != nil {
-					t.logger.Error("failed to reload", "error", err)
+			} else {
+				if childPending {
+					if err := t.exec.Reload(); err != nil {
+						t.logger.Error("failed to reload", "error", err)
+					} else {
+						childPending = false
+					}
 				}
 
-				if t.reloadCmd != "" {
+				if commandPending {
 					output, err := execCommand(t.reloadCmd, t.logger, nil)
 					if err != nil {
 						t.logger.Error("failed to execute the resource reload cmd", "output", string(output), "error", err)
+					} else {
+						commandPending = false
 					}
 				}
+			}
+			if update.processed != nil {
+				update.processed <- err == nil && !childPending && !commandPending
 			}
 		case s := <-t.SignalChan:
 			err := t.exec.SignalChild(s)
@@ -400,10 +445,6 @@ retryloop:
 		case err := <-errChan:
 			t.logger.With("backend", err.Backend).Error("error", "message", err.Message)
 		case <-ctx.Done():
-			go func() {
-				for range processChan {
-				}
-			}()
 			wg.Wait()
 			return
 		case <-done:

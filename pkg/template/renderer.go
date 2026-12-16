@@ -40,17 +40,18 @@ func init() {
 
 // Renderer contains all data needed for the template processing
 type Renderer struct {
-	Src       string `json:"src"`
-	Dst       string `json:"dst"`
-	MkDirs    bool   `toml:"make_directories"`
-	Mode      string `json:"mode"`
-	UID       int    `json:"uid"`
-	GID       int    `json:"gid"`
-	ReloadCmd string `toml:"reload_cmd" json:"reload_cmd"`
-	CheckCmd  string `toml:"check_cmd" json:"check_cmd"`
-	stageFile *os.File
-	logger    hclog.Logger
-	ReapLock  *sync.RWMutex
+	Src           string `json:"src"`
+	Dst           string `json:"dst"`
+	MkDirs        bool   `toml:"make_directories"`
+	Mode          string `json:"mode"`
+	UID           int    `json:"uid"`
+	GID           int    `json:"gid"`
+	ReloadCmd     string `toml:"reload_cmd" json:"reload_cmd"`
+	CheckCmd      string `toml:"check_cmd" json:"check_cmd"`
+	reloadPending bool
+	stageFile     *os.File
+	logger        hclog.Logger
+	ReapLock      *sync.RWMutex
 }
 
 // createStageFile stages the src configuration file by processing the src
@@ -152,12 +153,7 @@ func (s *Renderer) syncFiles(runCommands bool) (bool, error) {
 		// make sure owner and group match the temp file, in case the file was created with WriteFile
 		os.Chown(s.Dst, s.UID, s.GID)
 		changed = true
-
-		if runCommands {
-			if err := s.reload(s.Dst); err != nil {
-				return changed, errors.Wrap(err, "reload command failed")
-			}
-		}
+		s.reloadPending = runCommands && s.ReloadCmd != ""
 
 		s.logger.With(
 			"config", s.Dst,
@@ -168,6 +164,13 @@ func (s *Renderer) syncFiles(runCommands bool) (bool, error) {
 			"config", s.Dst,
 		).Debug("target config in sync")
 
+	}
+	// A failed command still needs to run even if the file now matches.
+	if runCommands && s.reloadPending {
+		if err := s.reload(s.Dst); err != nil {
+			return changed, errors.Wrap(err, "reload command failed")
+		}
+		s.reloadPending = false
 	}
 	return changed, nil
 }

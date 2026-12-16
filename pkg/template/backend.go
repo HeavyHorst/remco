@@ -12,9 +12,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/HeavyHorst/easykv"
 	"github.com/HeavyHorst/memkv"
 	berr "github.com/HeavyHorst/remco/pkg/backends/error"
+	"github.com/HeavyHorst/remco/pkg/backends/store"
 	"github.com/HeavyHorst/remco/pkg/log"
 )
 
@@ -30,7 +30,7 @@ type BackendConnector interface {
 
 // Backend is the representation of a template backend like etcd or consul
 type Backend struct {
-	easykv.ReadWatcher
+	store.ReadWatcher
 
 	// Name is the name of the backend for example etcd or consul.
 	// The name is attached to the logs.
@@ -94,7 +94,38 @@ func connectAllBackends(ctx context.Context, bc []BackendConnector) ([]Backend, 
 	return backendList, nil
 }
 
-func (s Backend) watch(ctx context.Context, processChan chan Backend, errChan chan berr.BackendError) {
+type backendUpdate struct {
+	backend   Backend
+	processed chan bool
+}
+
+func (u backendUpdate) send(ctx context.Context, updates chan<- backendUpdate) {
+	for delay := 250 * time.Millisecond; ; delay = min(2*delay, 5*time.Second) {
+		select {
+		case updates <- u:
+		case <-ctx.Done():
+			return
+		}
+		if u.processed == nil {
+			return
+		}
+		select {
+		case ok := <-u.processed:
+			if ok {
+				return
+			}
+		case <-ctx.Done():
+			return
+		}
+		select {
+		case <-time.After(delay):
+		case <-ctx.Done():
+			return
+		}
+	}
+}
+
+func (s Backend) watch(ctx context.Context, processChan chan<- backendUpdate, errChan chan<- berr.BackendError) {
 	if s.Onetime {
 		return
 	}
@@ -105,34 +136,37 @@ func (s Backend) watch(ctx context.Context, processChan chan Backend, errChan ch
 		keysPrefix = appendPrefix(s.Prefix, s.WatchKeys)
 	}
 
-	var backendError bool
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		default:
-			if backendError {
-				processChan <- s
-				backendError = false
-			}
-
-			index, err := s.WatchPrefix(ctx, s.Prefix, easykv.WithKeys(keysPrefix), easykv.WithWaitIndex(lastIndex))
-			if err != nil {
-				if err != easykv.ErrWatchCanceled {
-					backendError = true
-					errChan <- berr.BackendError{Message: err.Error(), Backend: s.Name}
-					time.Sleep(2 * time.Second)
-				}
+	update := backendUpdate{backend: s}
+	// etcd can replay changes from a revision. Other watches must rearm
+	// immediately or they may miss changes while the template is rendering.
+	if _, ok := s.ReadWatcher.(interface{ EtcdRevision() int64 }); ok {
+		update.processed = make(chan bool, 1)
+	}
+	for ctx.Err() == nil {
+		index, err := s.WatchPrefix(ctx, s.Prefix, store.WithKeys(keysPrefix), store.WithWaitIndex(lastIndex))
+		if err != nil {
+			if err == store.ErrWatchCanceled {
 				continue
 			}
-			processChan <- s
+			select {
+			case errChan <- berr.BackendError{Message: err.Error(), Backend: s.Name}:
+			case <-ctx.Done():
+				return
+			}
+			select {
+			case <-time.After(2 * time.Second):
+			case <-ctx.Done():
+				return
+			}
+		}
+		update.send(ctx, processChan)
+		if err == nil {
 			lastIndex = index
 		}
 	}
 }
 
-func (s Backend) interval(ctx context.Context, processChan chan Backend) {
+func (s Backend) interval(ctx context.Context, processChan chan<- backendUpdate) {
 	if s.Onetime {
 		return
 	}
@@ -141,7 +175,7 @@ func (s Backend) interval(ctx context.Context, processChan chan Backend) {
 		case <-ctx.Done():
 			return
 		case <-time.After(time.Duration(s.Interval) * time.Second):
-			processChan <- s
+			backendUpdate{backend: s}.send(ctx, processChan)
 		}
 	}
 }

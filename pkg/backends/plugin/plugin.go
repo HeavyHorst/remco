@@ -15,8 +15,8 @@ import (
 	"os"
 	"path"
 
-	"github.com/HeavyHorst/easykv"
 	berr "github.com/HeavyHorst/remco/pkg/backends/error"
+	"github.com/HeavyHorst/remco/pkg/backends/store"
 	"github.com/HeavyHorst/remco/pkg/template"
 	"github.com/natefinch/pie"
 )
@@ -48,6 +48,7 @@ func (p *Plugin) Connect() (template.Backend, error) {
 
 	plugin := &plug{client}
 	if err := plugin.initPlugin(p.Config); err != nil {
+		_ = client.Close()
 		return p.Backend, err
 	}
 
@@ -82,10 +83,10 @@ func (p *plug) Close() {
 // WatchConfig holds all data needed by the plugins WatchPrefix method.
 type WatchConfig struct {
 	Prefix string
-	Opts   easykv.WatchOptions
+	Opts   store.WatchOptions
 }
 
-func (p *plug) WatchPrefix(ctx context.Context, prefix string, opts ...easykv.WatchOption) (uint64, error) {
+func (p *plug) WatchPrefix(ctx context.Context, prefix string, opts ...store.WatchOption) (uint64, error) {
 	var result uint64
 
 	wc := WatchConfig{Prefix: prefix}

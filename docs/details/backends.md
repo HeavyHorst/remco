@@ -9,7 +9,7 @@ These modes are not mutually exclusive. You can enable both `watch` and `interva
 
 If neither `watch` nor `onetime` is set and `interval` is 0 or unset, the interval defaults to 60 seconds.
 
-Every backend implements the [easykv](https://github.com/HeavyHorst/easykv) interface.
+Remco includes the backend clients in `pkg/backends`. Each client implements `store.ReadWatcher` from `github.com/HeavyHorst/remco/pkg/backends/store`. External plugins still use the same JSON-RPC protocol.
 
 ## Supported backends
 

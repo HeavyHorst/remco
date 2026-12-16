@@ -11,8 +11,8 @@ import (
 	"log"
 	"net/rpc/jsonrpc"
 
-	easykv "github.com/HeavyHorst/easykv"
-	"github.com/HeavyHorst/easykv/env"
+	store "github.com/HeavyHorst/remco/pkg/backends/store"
+	"github.com/HeavyHorst/remco/pkg/backends/env"
 	"github.com/HeavyHorst/remco/pkg/backends/plugin"
 	"github.com/natefinch/pie"
 )
@@ -27,7 +27,7 @@ func main() {
 
 type EnvRPCServer struct {
 	// This is the real implementation
-	Impl easykv.ReadWatcher
+	Impl store.ReadWatcher
 }
 
 func (e *EnvRPCServer) Init(args map[string]interface{}, resp *bool) error {
@@ -55,7 +55,7 @@ func (e *EnvRPCServer) Close(args interface{}, resp *interface{}) error {
 
 func (e EnvRPCServer) WatchPrefix(args plugin.WatchConfig, resp *uint64) error {
 	var err error
-	*resp, err = e.Impl.WatchPrefix(context.Background(), args.Prefix, easykv.WithKeys(args.Opts.Keys), easykv.WithWaitIndex(args.Opts.WaitIndex))
+	*resp, err = e.Impl.WatchPrefix(context.Background(), args.Prefix, store.WithKeys(args.Opts.Keys), store.WithWaitIndex(args.Opts.WaitIndex))
 	return err
 }
 ```
