@@ -13,7 +13,6 @@ package template
 import (
 	"bytes"
 	"fmt"
-	"github.com/hashicorp/go-hclog"
 	"io/ioutil"
 	"os"
 	"os/exec"
@@ -24,14 +23,19 @@ import (
 	"text/template"
 	"time"
 
-	"github.com/HeavyHorst/pongo2"
 	"github.com/HeavyHorst/remco/pkg/template/fileutil"
 	"github.com/armon/go-metrics"
+	"github.com/flosch/pongo2/v8"
+	"github.com/hashicorp/go-hclog"
 	"github.com/pkg/errors"
 )
 
+var templateSet = pongo2.NewSet("remco", &pongo2.LocalFilesystemLoader{})
+
 func init() {
-	pongo2.SetAutoescape(false)
+	templateSet.SetAutoescape(false)
+	templateSet.Options.TrimBlocks = true
+	templateSet.Options.LStripBlocks = true
 }
 
 // Renderer contains all data needed for the template processing
@@ -62,12 +66,7 @@ func (s *Renderer) createStageFile(funcMap map[string]interface{}) error {
 		"template", s.Src,
 	).Debug("compiling source template")
 
-	set := pongo2.NewSet("local", &pongo2.LocalFilesystemLoader{})
-	set.Options = &pongo2.Options{
-		TrimBlocks:   true,
-		LStripBlocks: true,
-	}
-	tmpl, err := set.FromFile(s.Src)
+	tmpl, err := templateSet.FromFile(s.Src)
 	if err != nil {
 		return errors.Wrapf(err, "set.FromFile(%s) failed", s.Src)
 	}

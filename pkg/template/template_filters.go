@@ -23,29 +23,29 @@ import (
 	"strings"
 
 	"github.com/HeavyHorst/memkv"
-	"github.com/HeavyHorst/pongo2"
 	"github.com/dop251/goja"
+	"github.com/flosch/pongo2/v8"
 	"github.com/pkg/errors"
 	"gopkg.in/yaml.v3"
 	gyml "sigs.k8s.io/yaml"
 )
 
 func init() {
-	pongo2.RegisterFilter("sortByLength", filterSortByLength)
-	pongo2.RegisterFilter("parseInt", filterParseInt)
-	pongo2.RegisterFilter("parseFloat", filterParseFloat)
-	pongo2.RegisterFilter("parseYAML", filterUnmarshalYAML)
-	pongo2.RegisterFilter("parseJSON", filterUnmarshalYAML)      // just an alias
-	pongo2.RegisterFilter("parseYAMLArray", filterUnmarshalYAML) // deprecated
-	pongo2.RegisterFilter("toJSON", filterToJSON)
-	pongo2.RegisterFilter("toPrettyJSON", filterToPrettyJSON)
-	pongo2.RegisterFilter("toYAML", filterToYAML)
-	pongo2.RegisterFilter("dir", filterDir)
-	pongo2.RegisterFilter("base", filterBase)
-	pongo2.RegisterFilter("base64", filterBase64)
-	pongo2.RegisterFilter("base64decode", filterBase64Decode)
-	pongo2.RegisterFilter("index", filterIndex)
-	pongo2.RegisterFilter("mapValue", filterMapValue)
+	templateSet.RegisterFilter("sortByLength", filterSortByLength)
+	templateSet.RegisterFilter("parseInt", filterParseInt)
+	templateSet.RegisterFilter("parseFloat", filterParseFloat)
+	templateSet.RegisterFilter("parseYAML", filterUnmarshalYAML)
+	templateSet.RegisterFilter("parseJSON", filterUnmarshalYAML)      // just an alias
+	templateSet.RegisterFilter("parseYAMLArray", filterUnmarshalYAML) // deprecated
+	templateSet.RegisterFilter("toJSON", filterToJSON)
+	templateSet.RegisterFilter("toPrettyJSON", filterToPrettyJSON)
+	templateSet.RegisterFilter("toYAML", filterToYAML)
+	templateSet.RegisterFilter("dir", filterDir)
+	templateSet.RegisterFilter("base", filterBase)
+	templateSet.RegisterFilter("base64", filterBase64)
+	templateSet.RegisterFilter("base64decode", filterBase64Decode)
+	templateSet.RegisterFilter("index", filterIndex)
+	templateSet.RegisterFilter("mapValue", filterMapValue)
 }
 
 // RegisterCustomJsFilters loads all filters from the given directory.
@@ -64,8 +64,8 @@ func RegisterCustomJsFilters(folder string) error {
 
 			filterFunc := pongoJSFilter(name, string(buf))
 
-			if err := pongo2.RegisterFilter(name, filterFunc); err != nil {
-				if err := pongo2.ReplaceFilter(name, filterFunc); err != nil {
+			if err := templateSet.RegisterFilter(name, filterFunc); err != nil {
+				if err := templateSet.ReplaceFilter(name, filterFunc); err != nil {
 					return errors.Errorf("couldn't replace existing filter %s", name)
 				}
 			}
@@ -74,8 +74,8 @@ func RegisterCustomJsFilters(folder string) error {
 	return nil
 }
 
-func pongoJSFilter(name string, js string) func(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, *pongo2.Error) {
-	return func(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, *pongo2.Error) {
+func pongoJSFilter(name string, js string) pongo2.FilterFunction {
+	return func(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, error) {
 		vm := goja.New()
 
 		vm.Set("In", in.Interface())
@@ -99,7 +99,7 @@ func parseParamMap(in string) (url.Values, error) {
 	return url.ParseQuery(in)
 }
 
-func filterBase64(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, *pongo2.Error) {
+func filterBase64(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, error) {
 	if !in.IsString() {
 		return in, nil
 	}
@@ -107,7 +107,7 @@ func filterBase64(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, *pongo2
 	return pongo2.AsValue(sEnc), nil
 }
 
-func filterBase64Decode(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, *pongo2.Error) {
+func filterBase64Decode(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, error) {
 	if !in.IsString() {
 		return in, nil
 	}
@@ -121,21 +121,21 @@ func filterBase64Decode(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, *
 	return pongo2.AsValue(string(val)), nil
 }
 
-func filterBase(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, *pongo2.Error) {
+func filterBase(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, error) {
 	if !in.IsString() {
 		return in, nil
 	}
 	return pongo2.AsValue(path.Base(in.String())), nil
 }
 
-func filterDir(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, *pongo2.Error) {
+func filterDir(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, error) {
 	if !in.IsString() {
 		return in, nil
 	}
 	return pongo2.AsValue(path.Dir(in.String())), nil
 }
 
-func filterToPrettyJSON(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, *pongo2.Error) {
+func filterToPrettyJSON(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, error) {
 	b, err := json.MarshalIndent(in.Interface(), "", "    ")
 	if err != nil {
 		return nil, &pongo2.Error{
@@ -146,7 +146,7 @@ func filterToPrettyJSON(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, *
 	return pongo2.AsValue(string(b)), nil
 }
 
-func filterToJSON(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, *pongo2.Error) {
+func filterToJSON(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, error) {
 	b, err := json.Marshal(in.Interface())
 	if err != nil {
 		return nil, &pongo2.Error{
@@ -157,7 +157,7 @@ func filterToJSON(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, *pongo2
 	return pongo2.AsValue(string(b)), nil
 }
 
-func filterToYAML(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, *pongo2.Error) {
+func filterToYAML(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, error) {
 	b := bytes.Buffer{}
 	yamlEncoder := yaml.NewEncoder(&b)
 
@@ -191,7 +191,7 @@ func filterToYAML(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, *pongo2
 	return pongo2.AsValue(string(b.Bytes())), nil
 }
 
-func filterParseInt(in, param *pongo2.Value) (*pongo2.Value, *pongo2.Error) {
+func filterParseInt(in, param *pongo2.Value) (*pongo2.Value, error) {
 	if !in.IsString() {
 		return in, nil
 	}
@@ -212,7 +212,7 @@ func filterParseInt(in, param *pongo2.Value) (*pongo2.Value, *pongo2.Error) {
 	return pongo2.AsValue(result), nil
 }
 
-func filterParseFloat(in, param *pongo2.Value) (*pongo2.Value, *pongo2.Error) {
+func filterParseFloat(in, param *pongo2.Value) (*pongo2.Value, error) {
 	if !in.IsString() {
 		return in, nil
 	}
@@ -233,7 +233,7 @@ func filterParseFloat(in, param *pongo2.Value) (*pongo2.Value, *pongo2.Error) {
 	return pongo2.AsValue(result), nil
 }
 
-func filterUnmarshalYAML(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, *pongo2.Error) {
+func filterUnmarshalYAML(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, error) {
 	if !in.IsString() {
 		return in, nil
 	}
@@ -249,7 +249,7 @@ func filterUnmarshalYAML(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, 
 	return pongo2.AsValue(ret), nil
 }
 
-func filterIndex(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, *pongo2.Error) {
+func filterIndex(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, error) {
 	if !in.CanSlice() {
 		return in, nil
 	}
@@ -262,7 +262,7 @@ func filterIndex(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, *pongo2.
 	return pongo2.AsValue(in.Index(index).Interface()), nil
 }
 
-func filterMapValue(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, *pongo2.Error) {
+func filterMapValue(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, error) {
 	if in == nil || in.IsNil() {
 		return pongo2.AsValue(nil), nil
 	}
@@ -286,7 +286,7 @@ func filterMapValue(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, *pong
 	return pongo2.AsValue(nil), nil
 }
 
-func filterSortByLength(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, *pongo2.Error) {
+func filterSortByLength(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, error) {
 	if !in.CanSlice() {
 		return in, nil
 	}

@@ -14,6 +14,14 @@ Pongo2 uses `{% %}` for tags and `{{ }}` for variable output:
 
 Auto-escaping is disabled, so HTML entities are not inserted.
 
+## Comparing strings and numbers in Pongo2 v8
+
+When upgrading from the Remco fork of Pongo2, check templates that use `<`, `<=`, `>` or `>=`. Pongo2 v8 compares two strings lexicographically, so `{{ "10" > "9" }}` returns `False`. If only one operand is a string, all four operators return `False`.
+
+For numeric comparisons, convert string values with `parseInt` or `parseFloat`. For example, replace `{{ unixTS > 0 }}` with `{{ unixTS|parseInt > 0 }}`. The same rule applies to strings from `getv`.
+
+`{{ dateRFC3339 > "1970-01-01" }}` now returns `True`. This compares text. For chronological ordering across time zones, compare Unix timestamps instead.
+
 ## Whitespace handling
 
 Remco enables pongo2's `TrimBlocks` and `LStripBlocks` options:

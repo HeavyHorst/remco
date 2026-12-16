@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"github.com/HeavyHorst/memkv"
-	"github.com/HeavyHorst/pongo2"
+	"github.com/flosch/pongo2/v8"
 	. "gopkg.in/check.v1"
 )
 
@@ -27,7 +27,7 @@ func (s *FilterSuite) TestFilterBase64(t *C) {
 	in := pongo2.AsValue("foo")
 	res, err := filterBase64(in, nil)
 	if err != nil {
-		t.Error(err.OrigError)
+		t.Error(err)
 	}
 
 	t.Check(res.String(), Equals, "Zm9v")
@@ -37,7 +37,7 @@ func (s *FilterSuite) TestFilterBase64Decode(t *C) {
 	in := pongo2.AsValue("Zm9v")
 	res, err := filterBase64Decode(in, nil)
 	if err != nil {
-		t.Error(err.OrigError)
+		t.Error(err)
 	}
 
 	t.Check(res.String(), Equals, "foo")
@@ -47,7 +47,7 @@ func (s *FilterSuite) TestFilterBase(t *C) {
 	in := pongo2.AsValue("/etc/foo/bar")
 	res, err := filterBase(in, nil)
 	if err != nil {
-		t.Error(err.OrigError)
+		t.Error(err)
 	}
 
 	t.Check(res.String(), Equals, "bar")
@@ -57,7 +57,7 @@ func (s *FilterSuite) TestFilterParseInt(t *C) {
 	in := pongo2.AsValue("100")
 	res, err := filterParseInt(in, nil)
 	if err != nil {
-		t.Error(err.OrigError)
+		t.Error(err)
 	}
 
 	t.Check(res.Integer(), Equals, 100)
@@ -67,7 +67,7 @@ func (s *FilterSuite) TestFilterParseFloat(t *C) {
 	in := pongo2.AsValue("22.45")
 	res, err := filterParseFloat(in, nil)
 	if err != nil {
-		t.Error(err.OrigError)
+		t.Error(err)
 	}
 
 	t.Check(res.Float(), Equals, 22.45)
@@ -77,7 +77,7 @@ func (s *FilterSuite) TestFilterDir(t *C) {
 	in := pongo2.AsValue("/etc/foo/bar")
 	res, err := filterDir(in, nil)
 	if err != nil {
-		t.Error(err.OrigError)
+		t.Error(err)
 	}
 
 	t.Check(res.String(), Equals, "/etc/foo")
@@ -96,7 +96,7 @@ func (s *FilterSuite) TestFilterToPrettyJSON(t *C) {
 	})
 	res, err := filterToPrettyJSON(in, nil)
 	if err != nil {
-		t.Error(err.OrigError)
+		t.Error(err)
 	}
 
 	t.Check(res.String(), Equals, expected)
@@ -111,7 +111,7 @@ func (s *FilterSuite) TestFilterToJSON(t *C) {
 	})
 	res, err := filterToJSON(in, nil)
 	if err != nil {
-		t.Error(err.OrigError)
+		t.Error(err)
 	}
 
 	t.Check(res.String(), Equals, expected)
@@ -129,7 +129,7 @@ test3: 2.5
 	})
 	res, err := filterToYAML(in, nil)
 	if err != nil {
-		t.Error(err.OrigError)
+		t.Error(err)
 	}
 
 	t.Check(res.String(), Equals, expected)
@@ -144,7 +144,7 @@ func (s *FilterSuite) TestFilterUnmarshalYAMLObject(t *C) {
 	}
 	res, err := filterUnmarshalYAML(in, nil)
 	if err != nil {
-		t.Error(err.OrigError)
+		t.Error(err)
 	}
 	m1 := res.Interface().(map[string]interface{})
 	t.Check(m1, DeepEquals, expected)
@@ -155,7 +155,7 @@ func (s *FilterSuite) TestFilterUnmarshalYAMLArray(t *C) {
 	expected := []interface{}{"a", "b", "c"}
 	res, err := filterUnmarshalYAML(in, nil)
 	if err != nil {
-		t.Error(err.OrigError)
+		t.Error(err)
 	}
 	m1 := res.Interface().([]interface{})
 	t.Check(m1, DeepEquals, expected)
@@ -166,7 +166,7 @@ func (s *FilterSuite) TestFilterSortByLengthString(t *C) {
 	expected := []string{"123", "1234", "foobar"}
 	res, err := filterSortByLength(in, nil)
 	if err != nil {
-		t.Error(err.OrigError)
+		t.Error(err)
 	}
 	m1 := res.Interface().([]string)
 	t.Check(m1, DeepEquals, expected)
@@ -180,7 +180,7 @@ func (s *FilterSuite) TestFilterSortByLengthKVPair(t *C) {
 	expected := memkv.KVPairs{a, b, c}
 	res, err := filterSortByLength(in, nil)
 	if err != nil {
-		t.Error(err.OrigError)
+		t.Error(err)
 	}
 	m1 := res.Interface().(memkv.KVPairs)
 	t.Check(m1, DeepEquals, expected)
@@ -193,7 +193,7 @@ func (s *FilterSuite) TestFilterMapValue(t *C) {
 	}
 	fm, err := filterMapValue(pongo2.AsValue(a), pongo2.AsValue("moin"))
 	if err != nil {
-		t.Error(err.OrigError)
+		t.Error(err)
 	}
 	t.Check(fm.Interface(), DeepEquals, 2)
 
@@ -203,7 +203,7 @@ func (s *FilterSuite) TestFilterMapValue(t *C) {
 	}
 	fm, err = filterMapValue(pongo2.AsValue(b), pongo2.AsValue("servus"))
 	if err != nil {
-		t.Error(err.OrigError)
+		t.Error(err)
 	}
 	t.Check(fm.Interface(), DeepEquals, "one")
 
@@ -213,7 +213,7 @@ func (s *FilterSuite) TestFilterMapValue(t *C) {
 	}
 	fm, err = filterMapValue(pongo2.AsValue(c), pongo2.AsValue("hi"))
 	if err != nil {
-		t.Error(err.OrigError)
+		t.Error(err)
 	}
 	t.Check(fm.Interface(), DeepEquals, 100)
 
@@ -223,7 +223,7 @@ func (s *FilterSuite) TestFilterMapValue(t *C) {
 	}
 	fm, err = filterMapValue(pongo2.AsValue(d), pongo2.AsValue(2))
 	if err != nil {
-		t.Error(err.OrigError)
+		t.Error(err)
 	}
 	t.Check(fm.Interface(), DeepEquals, "oneone")
 }
@@ -234,13 +234,13 @@ func (s *FilterSuite) TestFilterIndex(t *C) {
 
 	res, err := filterIndex(in, pongo2.AsValue(2))
 	if err != nil {
-		t.Error(err.OrigError)
+		t.Error(err)
 	}
 
 	// test negative index
 	res2, err := filterIndex(in, pongo2.AsValue(-2))
 	if err != nil {
-		t.Error(err.OrigError)
+		t.Error(err)
 	}
 
 	m1 := res.String()
