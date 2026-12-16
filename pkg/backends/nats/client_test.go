@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/HeavyHorst/remco/pkg/backends/internal/testutils"
+	"github.com/HeavyHorst/remco/pkg/backends/store"
 	"github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go"
 
@@ -157,6 +158,11 @@ func (s *FilterSuite) TestWatchPrefixCancel(t *C) {
 		t.Fatal(err)
 	}
 	defer c.Close()
+
+	canceled, stop := context.WithCancel(context.Background())
+	stop()
+	_, err = c.WatchPrefix(canceled, "")
+	t.Assert(err, Equals, store.ErrWatchCanceled)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	wg := sync.WaitGroup{}

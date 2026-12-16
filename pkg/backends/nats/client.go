@@ -142,6 +142,9 @@ func (c *Client) WatchPrefix(ctx context.Context, prefix string, opts ...store.W
 
 	watcher, err = c.kv.Watch(getWatchKey(prefix), nats.Context(ctx), nats.MetaOnly())
 	if err != nil {
+		if ctx.Err() != nil {
+			return 0, store.ErrWatchCanceled
+		}
 		return 0, fmt.Errorf("couldn't create nats watcher: %w", err)
 	}
 
