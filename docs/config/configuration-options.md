@@ -24,8 +24,8 @@
 
 ## Template configuration options
 
-- **src(string):** The path of the template that will be used to render the application's configuration file.
-- **dst(string):** The location to place the rendered configuration file.
+- **src(string):** A template file, [directory or glob pattern](../details/template-resource.md#render-a-directory-or-a-pattern).
+- **dst(string):** The output file for a single source file, or the output directory for a directory or pattern.
 - **make_directories(bool, optional):** Make parent directories for the dst path as needed. Default is false.
 - **check_cmd(string, optional):** An optional command to check the rendered source template before writing it to the destination. If this command returns non-zero, the destination will not be overwritten by the rendered source template. We can use `{{.src}}` here to reference the rendered source template.
 - **reload_cmd(string, optional):** An optional command to run after the destination is updated. We can use `{{.dst}}` here to reference the destination.
@@ -73,6 +73,8 @@ For example, if the application can tolerate stale values, enable local reads an
   request_timeout = 10
 ```
 
+With etcd v3, Remco watches the configured `watchKeys` (or `keys` if omitted) as separate prefixes, relative to `prefix`. Grant read access to the ranges you read and watch. For example, `keys = ["/app/config"]` with an empty `prefix` no longer opens a cluster-wide watch. Use `{{ etcdRevision }}` to include the [snapshot revision](../template/template-functions.md#etcdrevision) in the output.
+
 ### nats
 
 - **nodes([]string, optional):** List of backend nodes. If none is provided the default URL `nats://localhost:4222` is used.
@@ -106,6 +108,8 @@ For example, if the application can tolerate stale values, enable local reads an
 ### vault
 
 - **node(string):** The backend node.
+- **kv_version(uint, optional):** Vault KV engine version. Defaults to 1. Set to 2 to read the latest secret data without version metadata.
+- **mount(string, optional):** KV v2 mount path, default `secret`. Specify `keys` and `prefix` relative to the mount, without `data/` or `metadata/`.
 - **auth_type(string):** The vault authentication type. (token, approle, app-id, userpass, github, cert, kubernetes)
 - **auth_token(string):** The vault authentication token. Only used with auth_type=token or github.
 - **role_id(string):** The vault app role. Only used with auth_type=approle and kubernetes.
@@ -117,6 +121,22 @@ For example, if the application can tolerate stale values, enable local reads an
 - **client_cert(string, optional):** The client cert file.
 - **client_key(string, optional):** The client key file.
 - **client_ca_keys(string, optional):** The client CA key file.
+
+```toml
+[resource.backend.vault]
+  node = "https://vault.example.com:8200"
+  auth_type = "approle"
+  role_id = "${VAULT_ROLE_ID}"
+  secret_id = "${VAULT_SECRET_ID}"
+  kv_version = 2
+  mount = "team"
+  keys = ["/app/db"]
+  interval = 60
+```
+
+Remco reads `team/data/app/db`. A string field `host` is available as `{{ getv("/app/db/host") }}`. A secret containing only a string field named `value` maps directly to `/app/db`. Use `/app/*` to read a directory recursively. This also requires `list` access to `team/metadata/app` and its subdirectories. Individual reads need no list permission.
+
+For long-running AppRole resources, Remco renews renewable tokens in the background. When the lease can no longer be extended, Remco logs in again before the next read. The SecretID must still be valid and allow another login. One-time runs and manually supplied tokens do not start a renewal worker.
 
 ### env
 

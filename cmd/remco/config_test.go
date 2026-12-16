@@ -14,11 +14,26 @@ import (
 	"testing"
 
 	"github.com/HeavyHorst/remco/pkg/backends"
+	"github.com/HeavyHorst/remco/pkg/backends/plugin"
 	"github.com/HeavyHorst/remco/pkg/telemetry"
 	"github.com/HeavyHorst/remco/pkg/template"
 
 	. "gopkg.in/check.v1"
 )
+
+func TestPluginOnetimePersists(t *testing.T) {
+	cfg := BackendConfigs{Plugin: []plugin.Plugin{{Path: "first"}, {Path: "second"}}}
+	for _, b := range cfg.GetBackends() {
+		if p, ok := b.(*plugin.Plugin); ok && p.Path == "second" {
+			b.GetBackend().Onetime = true
+		}
+	}
+	for _, b := range cfg.GetBackends() {
+		if p, ok := b.(*plugin.Plugin); ok && p.Onetime != (p.Path == "second") {
+			t.Fatalf("plugin %s: onetime = %v", p.Path, p.Onetime)
+		}
+	}
+}
 
 const (
 	testFile string = `

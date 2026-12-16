@@ -12,9 +12,10 @@ Environment variable substitution is applied to the entire configuration file be
 
 ## How it works
 
-Substitution is performed by Go's `os.ExpandEnv`, which means:
+Remco expands variables once in the main configuration and in included TOML files. It does not expand dollar signs inside the values it reads from the environment.
 
-- Only simple `$VAR` and `${VAR}` forms are supported.
+- Use `$VAR` or `${VAR}` to insert a value.
+- Write `$$` for a literal dollar sign. For example, `cost = "$$5"` gives `$5`, and `$${HOME}` gives the literal text `${HOME}`.
 - Bash-style defaults like `${VAR:-default}` are **not** supported. Use a template function like `getv` with a default value inside templates instead.
 - Undefined variables expand to an empty string.
 

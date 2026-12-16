@@ -93,8 +93,8 @@ func (c *BackendConfigs) GetBackends() []template.BackendConnector {
 		c.Nats,
 	}
 
-	for _, v := range c.Plugin {
-		bc = append(bc, &v)
+	for i := range c.Plugin {
+		bc = append(bc, &c.Plugin[i])
 	}
 
 	return bc
@@ -134,9 +134,13 @@ func readFileAndExpandEnv(path string) ([]byte, error) {
 	if err != nil {
 		return buf, errors.Wrap(err, "read file failed")
 	}
-	// expand the environment variables
-	buf = []byte(os.ExpandEnv(string(buf)))
-	return buf, nil
+	expanded := os.Expand(string(buf), func(name string) string {
+		if name == "$" {
+			return "$"
+		}
+		return os.Getenv(name)
+	})
+	return []byte(expanded), nil
 }
 
 // NewConfiguration reads the file at `path`, expand the environment variables
@@ -206,6 +210,10 @@ func NewConfiguration(path string) (Configuration, error) {
 				}
 			}
 		}
+	}
+
+	if err := c.expandTemplates(); err != nil {
+		return c, err
 	}
 
 	if c.FilterDir != "" {
