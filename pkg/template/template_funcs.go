@@ -145,7 +145,11 @@ func createSet() interfaceSet {
 }
 
 func lookupSRV(service, proto, name string) ([]*net.SRV, error) {
-	_, addrs, err := net.LookupSRV(service, proto, name)
+	return lookupSRVWith(net.LookupSRV, service, proto, name)
+}
+
+func lookupSRVWith(lookup func(string, string, string) (string, []*net.SRV, error), service, proto, name string) ([]*net.SRV, error) {
+	_, addrs, err := lookup(service, proto, name)
 	if err != nil {
 		return nil, err
 	}

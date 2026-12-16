@@ -44,44 +44,29 @@ func (s *FunctionTestSuite) TestLookupIP(t *C) {
 }
 
 func (s *FunctionTestSuite) TestLookupSRV(t *C) {
-	expected := []*net.SRV{
-		{
-			Target:   "alt1.xmpp-server.l.google.com.",
-			Port:     5269,
-			Priority: 20,
-			Weight:   0,
-		},
-		{
-			Target:   "alt2.xmpp-server.l.google.com.",
-			Port:     5269,
-			Priority: 20,
-			Weight:   0,
-		},
-		{
-			Target:   "alt3.xmpp-server.l.google.com.",
-			Port:     5269,
-			Priority: 20,
-			Weight:   0,
-		},
-		{
-			Target:   "alt4.xmpp-server.l.google.com.",
-			Port:     5269,
-			Priority: 20,
-			Weight:   0,
-		},
-		{
-			Target:   "xmpp-server.l.google.com.",
-			Port:     5269,
-			Priority: 5,
-			Weight:   0,
-		},
+	a := &net.SRV{Target: "a.example.test.", Port: 5269, Priority: 20}
+	b := &net.SRV{Target: "b.example.test.", Port: 5269, Priority: 5}
+	lookup := func(service, proto, name string) (string, []*net.SRV, error) {
+		t.Check(service, Equals, "xmpp-server")
+		t.Check(proto, Equals, "tcp")
+		t.Check(name, Equals, "example.test")
+		return "", []*net.SRV{b, a}, nil
 	}
 
-	srv, err := lookupSRV("xmpp-server", "tcp", "google.com")
-	if err != nil {
-		t.Error(err)
+	srv, err := lookupSRVWith(lookup, "xmpp-server", "tcp", "example.test")
+	t.Assert(err, IsNil)
+	t.Check(srv, DeepEquals, []*net.SRV{a, b})
+}
+
+func (s *FunctionTestSuite) TestLookupSRVError(t *C) {
+	want := &net.DNSError{Err: "no such host", Name: "example.test", IsNotFound: true}
+	lookup := func(string, string, string) (string, []*net.SRV, error) {
+		return "", nil, want
 	}
-	t.Check(srv, DeepEquals, expected)
+
+	srv, err := lookupSRVWith(lookup, "xmpp-server", "tcp", "example.test")
+	t.Check(err, Equals, want)
+	t.Check(srv, IsNil)
 }
 
 func (s *FunctionTestSuite) TestGetEnv(t *C) {
