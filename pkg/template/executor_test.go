@@ -91,36 +91,42 @@ func spawnChild(command string) (Executor, error) {
 	return exec, err
 }
 
-func spawnTrapChild() (Executor, error) {
-	command := `bash -c "trap ' ' SIGINT SIGTERM; while true; do sleep 10; done"`
-	return spawnChild(command)
-}
-
 func spawnTimeOutChild() (Executor, error) {
 	command := "bash -c 'sleep 5'"
 	return spawnChild(command)
 }
 
 func TestStopChildTimeOut(t *testing.T) {
-	exec, err := spawnTrapChild()
+	t.Chdir(t.TempDir())
+	exec, err := spawnChild(`bash -c "trap '' SIGTERM; touch ready; exec sleep 10"`)
 	if err != nil {
-		t.Error(err)
+		t.Fatal(err)
 	}
-	time.Sleep(1 * time.Second)
-
-	ticker := time.Tick(4 * time.Second)
-	stopped := make(chan struct{})
-
-	go func() {
-		exec.StopChild()
-		stopped <- struct{}{}
-	}()
-
+	defer exec.StopChild()
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		if _, err := os.Stat("ready"); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("child did not install SIGTERM handler")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	wait := make(chan bool, 1)
+	go func() { wait <- exec.Wait(context.Background()) }()
+	start := time.Now()
+	exec.StopChild()
+	if elapsed := time.Since(start); elapsed < exec.killTimeout || elapsed > 4*time.Second {
+		t.Errorf("stop took %v, expected kill timeout %v", elapsed, exec.killTimeout)
+	}
 	select {
-	case <-ticker:
-		t.Error("killTimeout is not working")
-	case <-stopped:
-		return
+	case failed := <-wait:
+		if failed {
+			t.Error("intentional stop reported as unexpected exit")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("Wait blocked after StopChild")
 	}
 }
 
@@ -261,7 +267,6 @@ func TestExecutorLogging(t *testing.T) {
 		t.Errorf("Log output did not match out expectations. Was '%s'", s)
 	}
 }
-
 
 func TestSpawnChildEmptyCommand(t *testing.T) {
 	for _, command := range []string{"   ", "	", " 	 "} {

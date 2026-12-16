@@ -38,10 +38,11 @@ func (p *PrometheusSink) Init() (metrics.MetricSink, error) {
 
 	handler := http.NewServeMux()
 	handler.Handle("/metrics", promhttp.Handler())
-	p.httpServer = &http.Server{Addr: p.Addr, Handler: handler}
+	server := &http.Server{Addr: p.Addr, Handler: handler}
+	p.httpServer = server
 
 	go func() {
-		err := p.httpServer.ListenAndServe()
+		err := server.ListenAndServe()
 		if err != nil && err != http.ErrServerClosed {
 			log.Error(fmt.Sprintf("error starting prometheus stats endpoint: %v", err))
 		}
